@@ -1,0 +1,19 @@
+services:
+  backend:
+    build: ./backend
+    ports: ["${BACKEND_PORT:-8000}:8000"]
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+      FHIR_BASE_URL: https://hapi.fhir.org/baseR4
+    volumes:
+      - db:/data
+
+  frontend:
+    build: ./frontend
+    ports: ["${FRONTEND_PORT:-5173}:5173"]
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on: [backend]
+
+volumes:
+  db:
