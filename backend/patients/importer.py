@@ -112,6 +112,4 @@ def _save_patient(record, observations: list[ObservationRecord]) -> None:
 def _skip(resource: dict, exc: Exception, stats: ImportStats) -> None:
     stats.skipped += 1
     # Only type + id: never log resource content (it is PHI in a real system).
-    logger.warning(
-        "Skipped %s/%s: %s", resource.get("resourceType"), resource.get("id", "?"), exc
-    )
+    logger.warning("Skipped %s/%s: %s", resource.get("resourceType"), resource.get("id", "?"), exc)
