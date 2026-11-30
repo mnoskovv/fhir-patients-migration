@@ -1,9 +1,9 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from "vue";
 import PatientList from "./components/PatientList.vue";
 import PatientObservations from "./components/PatientObservations.vue";
 
-const selectedId = ref(null);
+const selectedId = ref<number | null>(null);
 </script>
 
 <template>

@@ -1,11 +1,12 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { fetchPatients } from "../api";
+import type { PatientSummary } from "../types";
 
-defineProps({ selectedId: Number });
-const emit = defineEmits(["select"]);
+defineProps<{ selectedId: number | null }>();
+const emit = defineEmits<{ select: [id: number] }>();
 
-const patients = ref([]);
+const patients = ref<PatientSummary[]>([]);
 const loading = ref(true);
 const error = ref("");
 
@@ -13,13 +14,13 @@ onMounted(async () => {
   try {
     patients.value = await fetchPatients();
   } catch (e) {
-    error.value = e.message;
+    error.value = e instanceof Error ? e.message : String(e);
   } finally {
     loading.value = false;
   }
 });
 
-const fullName = (p) => [p.given_name, p.family_name].filter(Boolean).join(" ") || "(no name)";
+const fullName = (p: PatientSummary) => [p.given_name, p.family_name].filter(Boolean).join(" ") || "(no name)";
 </script>
 
 <template>

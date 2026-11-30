@@ -1,6 +1,6 @@
 # FHIR patients: import, API and viewer
 
-This repo imports `Patient` and their `Observation` resources from the public HAPI FHIR R4 sandbox. It stores them in a simplified internal model (Django + SQLite), serves them over a small REST API and shows them in a Vue page.
+This repo imports `Patient` and their `Observation` resources from the public HAPI FHIR R4 sandbox. It stores them in a simplified internal model (Django + SQLite), serves them over a small REST API and shows them in a Vue 3 + TypeScript page.
 
 The migration plan for ~50k patients is in **[Plan.md](Plan.md)**.
 
@@ -45,6 +45,13 @@ uv run ruff check . && uv run ruff format --check .
 
 In Docker: `docker compose exec backend pytest`.
 
+Frontend type check (Vue + TypeScript, `vue-tsc`, also runs as part of `npm run build`):
+
+```bash
+cd frontend
+npm run typecheck
+```
+
 ## API
 
 | Method | Path | Response |
@@ -64,6 +71,8 @@ backend/patients/
   management/commands/import_fhir.py   CLI entry point
   models.py, serializers.py, views.py, urls.py   storage + REST API
 frontend/src/
+  types.ts           API response types (mirror the DRF serializers)
+  api.ts             typed fetch wrapper
   App.vue, components/PatientList.vue, components/PatientObservations.vue
 ```
 

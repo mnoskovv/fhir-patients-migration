@@ -1,10 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from "vue";
 import { fetchPatient } from "../api";
+import type { Observation, PatientDetail } from "../types";
 
-const props = defineProps({ patientId: { type: Number, required: true } });
+const props = defineProps<{ patientId: number }>();
 
-const patient = ref(null);
+const patient = ref<PatientDetail | null>(null);
 const loading = ref(false);
 const error = ref("");
 
@@ -19,7 +20,7 @@ watch(
       const data = await fetchPatient(id);
       if (id === props.patientId) patient.value = data;
     } catch (e) {
-      if (id === props.patientId) error.value = e.message;
+      if (id === props.patientId) error.value = e instanceof Error ? e.message : String(e);
     } finally {
       if (id === props.patientId) loading.value = false;
     }
@@ -27,9 +28,9 @@ watch(
   { immediate: true },
 );
 
-const formatValue = (o) =>
+const formatValue = (o: Observation) =>
   o.value_numeric !== null ? `${Number(o.value_numeric)} ${o.unit}`.trim() : o.value_text || "-";
-const formatDate = (iso) => (iso ? new Date(iso).toLocaleString() : "-");
+const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-");
 </script>
 
 <template>
