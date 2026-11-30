@@ -8,7 +8,7 @@ import logging
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 
 from patients.fhir.client import FhirClient
 from patients.fhir.mappers import MappingError, ObservationRecord, map_observation, map_patient
@@ -24,6 +24,8 @@ class ImportStats:
     patients: int = 0
     observations: int = 0
     skipped: int = 0  # resources we could not map (logged by id)
+    orphaned: int = 0  # observations not saved because their patient was not saved
+    failed: int = 0  # patients the database refused to save (logged by id)
 
 
 def import_patients(client: FhirClient, limit: int) -> ImportStats:
@@ -45,6 +47,7 @@ def import_patients(client: FhirClient, limit: int) -> ImportStats:
 
 def _import_bundle(bundle: dict, remaining: int, stats: ImportStats) -> None:
     patients, observations_by_patient = _split_bundle(bundle, stats)
+    saved: set[str] = set()
     for resource in patients[:remaining]:
         try:
             record = map_patient(resource)
@@ -52,9 +55,24 @@ def _import_bundle(bundle: dict, remaining: int, stats: ImportStats) -> None:
             _skip(resource, exc, stats)
             continue
         observations = observations_by_patient.get(record.fhir_id, [])
-        _save_patient(record, observations)
+        try:
+            _save_patient(record, observations)
+        except DatabaseError as exc:
+            # The patient's transaction is rolled back; keep importing the others.
+            # Only the exception type is logged: DB messages can contain row values.
+            stats.failed += 1
+            logger.error("Failed to save Patient/%s: %s", record.fhir_id, type(exc).__name__)
+            continue
+        saved.add(record.fhir_id)
         stats.patients += 1
         stats.observations += len(observations)
+
+    # Never lose data silently: count observations whose patient was not saved
+    # (cut by --limit, unmappable, failed to save, or not on this page).
+    orphaned = sum(len(obs) for pid, obs in observations_by_patient.items() if pid not in saved)
+    if orphaned:
+        stats.orphaned += orphaned
+        logger.warning("%s observations not saved: their patient was not imported", orphaned)
 
 
 def _split_bundle(

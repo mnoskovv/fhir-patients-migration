@@ -2,62 +2,148 @@
   "resourceType": "Bundle",
   "type": "searchset",
   "link": [
-    {"relation": "self", "url": "https://fhir.test/baseR4/Patient?_count=2&_revinclude=Observation:patient"}
+    {
+      "relation": "self",
+      "url": "https://fhir.test/baseR4/Patient?_count=2&_revinclude=Observation:patient"
+    }
   ],
   "entry": [
     {
-      "search": {"mode": "match"},
+      "search": {
+        "mode": "match"
+      },
       "resource": {
         "resourceType": "Patient",
         "id": "synthetic-1",
-        "meta": {"lastUpdated": "2026-09-25T11:17:15.456-04:00"},
+        "meta": {
+          "lastUpdated": "2026-09-25T11:17:15.456-04:00"
+        },
         "name": [
-          {"use": "nickname", "given": ["Des"]},
-          {"use": "official", "family": "Underwood", "given": ["Desmond", "J"]}
+          {
+            "use": "nickname",
+            "given": [
+              "Des"
+            ]
+          },
+          {
+            "use": "official",
+            "family": "Underwood",
+            "given": [
+              "Desmond",
+              "J"
+            ]
+          }
         ],
         "gender": "male",
         "birthDate": "1974-03-10"
       }
     },
     {
-      "search": {"mode": "match"},
-      "resource": {"resourceType": "Patient", "id": "synthetic-2"}
+      "search": {
+        "mode": "match"
+      },
+      "resource": {
+        "resourceType": "Patient",
+        "id": "synthetic-2"
+      }
     },
     {
-      "search": {"mode": "include"},
+      "search": {
+        "mode": "include"
+      },
       "resource": {
         "resourceType": "Observation",
         "id": "obs-platelets",
         "status": "final",
-        "code": {"coding": [{"system": "http://loinc.org", "code": "777-3", "display": "Platelets"}]},
-        "subject": {"reference": "Patient/synthetic-1"},
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "777-3",
+              "display": "Platelets"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/synthetic-1"
+        },
         "effectiveDateTime": "2026-01-15T09:00:00Z",
-        "valueQuantity": {"value": 324.0, "unit": "10*3/uL"}
+        "valueQuantity": {
+          "value": 324.0,
+          "unit": "10*3/uL"
+        }
       }
     },
     {
-      "search": {"mode": "include"},
+      "search": {
+        "mode": "include"
+      },
       "resource": {
         "resourceType": "Observation",
         "id": "obs-bp",
         "status": "final",
-        "code": {"text": "Blood pressure"},
-        "subject": {"reference": "Patient/synthetic-1"},
-        "effectivePeriod": {"start": "2026-01-14T10:00:00Z"},
+        "code": {
+          "text": "Blood pressure"
+        },
+        "subject": {
+          "reference": "Patient/synthetic-1"
+        },
+        "effectivePeriod": {
+          "start": "2026-01-14T10:00:00Z"
+        },
         "component": [
-          {"code": {"text": "Systolic"}, "valueQuantity": {"value": 120, "unit": "mmHg"}},
-          {"code": {"text": "Diastolic"}, "valueQuantity": {"value": 80, "unit": "mmHg"}}
+          {
+            "code": {
+              "text": "Systolic"
+            },
+            "valueQuantity": {
+              "value": 120,
+              "unit": "mmHg"
+            }
+          },
+          {
+            "code": {
+              "text": "Diastolic"
+            },
+            "valueQuantity": {
+              "value": 80,
+              "unit": "mmHg"
+            }
+          }
         ]
       }
     },
     {
-      "search": {"mode": "include"},
+      "search": {
+        "mode": "include"
+      },
       "resource": {
         "resourceType": "Observation",
         "id": "obs-broken-subject",
         "status": "final",
-        "code": {"text": "Orphan"},
-        "subject": {"reference": "Group/42"}
+        "code": {
+          "text": "Orphan"
+        },
+        "subject": {
+          "reference": "Group/42"
+        }
+      }
+    },
+    {
+      "search": {
+        "mode": "include"
+      },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-orphan",
+        "status": "final",
+        "code": {
+          "text": "Orphan"
+        },
+        "subject": {
+          "reference": "Patient/not-on-this-page"
+        },
+        "valueString": "x"
       }
     }
   ]

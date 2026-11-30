@@ -21,9 +21,12 @@ class Command(BaseCommand):
         except FhirClientError as exc:
             # Already-imported patients stay (per-patient transactions); rerun is safe.
             raise CommandError(f"FHIR import failed: {exc}") from exc
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Imported {stats.patients} patients, {stats.observations} observations, "
-                f"skipped {stats.skipped}"
-            )
+        summary = (
+            f"Imported {stats.patients} patients, {stats.observations} observations; "
+            f"skipped {stats.skipped} unmappable, {stats.orphaned} orphaned observations, "
+            f"{stats.failed} patients failed to save"
         )
+        if stats.failed:
+            # Partial import: saved patients stay, exit non-zero so automation notices.
+            raise CommandError(summary)
+        self.stdout.write(self.style.SUCCESS(summary))
