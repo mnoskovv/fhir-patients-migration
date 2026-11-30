@@ -39,7 +39,7 @@ npm run dev                                # http://localhost:5173 (proxies /api
 
 ```bash
 cd backend
-uv run pytest            # 46 tests, no network needed
+uv run pytest            # 48 tests, no network needed
 uv run ruff check . && uv run ruff format --check .
 ```
 
@@ -84,32 +84,31 @@ frontend/src/
 
 ## Decisions and trade-offs
 
-- **Django + DRF.** The client uses this stack, and the ORM upsert and generic views keep the code short. It is heavier than FastAPI for 2 endpoints, but it is the right base for the real product.
-- **Mappers are pure functions** with no Django and no I/O. All knowledge about FHIR's nested shape is in one file and is unit-tested with many edge cases.
-- **Simplified model.**
-  - One `Patient` and one `Observation` table.
-  - `value[x]` is flattened into `value_numeric` (Decimal, so it can be queried) or `value_text`.
-  - `component[]` (e.g. blood pressure) becomes text such as `Systolic: 120 mmHg; Diastolic: 80 mmHg`. This is a known loss of structure; Plan.md describes the real fix.
-  - Partial birth dates (`1974`) become null.
-  - Addresses, telecom, extensions and identifiers are dropped on purpose: less PHI to protect.
-- **Error handling for the external API.**
-  - Timeouts, connection errors, 429 and 5xx are retried with exponential backoff + jitter, up to 5 attempts. `Retry-After` is honoured.
-  - A 4xx fails at once, because retrying will not help.
-  - All calls are GET, so retrying is safe.
-  - The command exits non-zero with a clear message when the server is down.
-  - A paging link that points to another host is refused.
-- **Bad data does not stop the import.** A resource that cannot be mapped (no id, observation without a Patient subject...) is skipped and logged by id only. The final line shows the counts: `Imported X patients, Y observations, skipped Z`.
-- **Idempotent.** Upsert by the unique `fhir_id`, so running the import again updates rows and never duplicates them.
-- **`_revinclude`** gives 1 request per page instead of 1 + N. The risk is that servers may cap included resources per page. It is fine for a demo; for 50k patients Plan.md fetches observations separately.
-- **Synchronous management command**, not Celery: no broker for a demo. Plan.md covers the queue/workflow version.
-- **Responsible data handling.** Logs contain resource type, id and counts only. `__str__` of the models has no names. Only synthetic data is used, and the SQLite file is git-ignored.
+The full list, with the reason and the cost of each decision, is in **[docs/decisions.md](docs/decisions.md)**. In short:
+
+- **Django + DRF and Vue 3 + TypeScript**: the client's stack.
+- **All FHIR knowledge in pure mapper functions**, unit-tested on edge cases.
+- **A deliberately flat model**: 2 tables, and `value[x]` flattened to a number or text. Fields we do not need (address, telecom...) are dropped: less PHI to protect.
+- **Reliable import**:
+  - retries with backoff on timeouts, 429 and 5xx, but not on 4xx;
+  - idempotent upsert by `fhir_id`;
+  - one transaction per patient.
+- **Bad data is counted, never silently lost**:
+  - unmappable resources are `skipped`;
+  - observations of unsaved patients are `orphaned`;
+  - a database error on a patient counts as `failed`, and the command exits 1.
+- **Simple on purpose**: a synchronous management command, SQLite, and no router. The production design is in Plan.md.
+- **Responsible data handling**:
+  - logs contain only resource type, id and counts;
+  - models' `__str__` has no names;
+  - only synthetic data is used, and the database file is git-ignored.
 
 ## How it was tested
 
-**Automated** (`uv run pytest`, 46 passed; ruff clean):
+**Automated** (`uv run pytest`, 48 passed; ruff clean; `npm run typecheck` clean):
 - mappers: name variants, partial or invalid birth dates, every `value[x]` type including components and `dataAbsentReason`, `effective[x]` variants, invalid resources;
 - client (mocked HTTP with respx): 5xx then success, timeout then success, 429 with `Retry-After`, 4xx not retried, giving up after max attempts, paging via `next`, refusing a foreign host in `next`;
-- importer: saves patients and observations, skips a broken observation, re-import is idempotent and updates fields, `--limit` stops paging, a bad patient does not block the others, the command reports a failure;
+- importer: saves patients and observations, skips a broken observation, re-import is idempotent and updates fields, `--limit` stops paging, a bad patient does not block the others, observations of unsaved patients are counted as orphaned, a database error on one patient does not stop the import, the command exits non-zero on failure or partial import;
 - API: list with counts, detail with observations newest first, 404, read-only (405).
 
 **Manual** (Docker, live sandbox):
@@ -118,6 +117,16 @@ frontend/src/
 - In the browser: the list shows the patients; clicking a patient shows the observation table; clicking another patient switches the table.
 - With the backend stopped, the UI shows `Request failed (502)` instead of a blank page.
 - With the FHIR server unreachable, there were 4 retry warnings with growing delays, then `CommandError: FHIR import failed: giving up after retries: ConnectError`, exit code 1.
+
+## Known limitations
+
+Conscious cuts for the ~3 hour timebox. Each one has a next step in [docs/decisions.md](docs/decisions.md) or Plan.md.
+
+- Row-by-row upsert rewrites unchanged rows. This is fine for a demo, but slow at 50k scale.
+- No stable order and no resume cursor: each run starts from the first page.
+- Deletions in the source are not synced.
+- `component[]` is stored as text, and only the first `coding` is kept.
+- No auth, no pagination, and dev defaults (`DEBUG=1`, `runserver`). All of these are out of scope by the task and not for production.
 
 ## What I would do next with more time
 
@@ -130,8 +139,16 @@ frontend/src/
 
 ## Where AI was used
 
-I built this with **Claude Code** (Anthropic) in my usual workflow: scope → plan → self-review of the plan → code → tests → manual checks.
+The code was written almost entirely by **Claude Code** (Anthropic), working in my own workflow:
 
-- **AI helped with:** reading the FHIR structure from sandbox responses, drafting the plan and Plan.md, writing code and tests, and the Docker setup.
-- **I decided:** the stack, the data model, what to keep and drop from FHIR, the retry policy, the scope cuts and the trade-offs above.
-- **I reviewed:** every line, and I ran the checks listed in "How it was tested".
+1. scope;
+2. plan;
+3. self-review of the plan through a "strict reviewer" checklist;
+4. implementation in small commits;
+5. tests and manual checks;
+6. code review.
+
+My part:
+- **Decisions:** I set the scope and made the technical decisions and trade-offs (stack, data model, what to keep from FHIR, retry policy, what to cut).
+- **Review:** I walked through the code with the AI file by file. That walkthrough found the two import issues listed at the end of docs/decisions.md, and they were fixed.
+- **Verification:** I ran the checks in "How it was tested".
