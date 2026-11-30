@@ -39,7 +39,7 @@ npm run dev                                # http://localhost:5173 (proxies /api
 
 ```bash
 cd backend
-uv run pytest            # 48 tests, no network needed
+uv run pytest            # 50 tests, no network needed
 uv run ruff check . && uv run ruff format --check .
 ```
 
@@ -105,7 +105,7 @@ The full list, with the reason and the cost of each decision, is in **[docs/deci
 
 ## How it was tested
 
-**Automated** (`uv run pytest`, 48 passed; ruff clean; `npm run typecheck` clean):
+**Automated** (`uv run pytest`, 50 passed; ruff clean; `npm run typecheck` clean):
 - mappers: name variants, partial or invalid birth dates, every `value[x]` type including components and `dataAbsentReason`, `effective[x]` variants, invalid resources;
 - client (mocked HTTP with respx): 5xx then success, timeout then success, 429 with `Retry-After`, 4xx not retried, giving up after max attempts, paging via `next`, refusing a foreign host in `next`;
 - importer: saves patients and observations, skips a broken observation, re-import is idempotent and updates fields, `--limit` stops paging, a bad patient does not block the others, observations of unsaved patients are counted as orphaned, a database error on one patient does not stop the import, the command exits non-zero on failure or partial import;

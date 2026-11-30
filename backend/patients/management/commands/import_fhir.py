@@ -15,9 +15,9 @@ class Command(BaseCommand):
     def handle(self, *args, limit: int, base_url: str, **options):
         if limit < 1:
             raise CommandError("--limit must be >= 1")
-        client = FhirClient(base_url)
         try:
-            stats = import_patients(client, limit=limit)
+            with FhirClient(base_url) as client:  # closes the HTTP connection pool
+                stats = import_patients(client, limit=limit)
         except FhirClientError as exc:
             # Already-imported patients stay (per-patient transactions); rerun is safe.
             raise CommandError(f"FHIR import failed: {exc}") from exc

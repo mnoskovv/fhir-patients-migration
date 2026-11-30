@@ -61,6 +61,8 @@ class FhirClient:
     ):
         self.base_url = base_url.rstrip("/")
         self._host = urlsplit(self.base_url).netloc
+        # Close only a connection pool we created; an injected client belongs to the caller.
+        self._owns_http = http is None
         self._http = http or httpx.Client(
             timeout=timeout, headers={"Accept": "application/fhir+json"}
         )
@@ -73,6 +75,16 @@ class FhirClient:
             sleep=sleep,
             reraise=True,
         )(self._get_json_once)
+
+    def close(self) -> None:
+        if self._owns_http:
+            self._http.close()
+
+    def __enter__(self) -> "FhirClient":
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
 
     def get_json(self, url: str, params: dict | None = None) -> dict:
         try:

@@ -88,3 +88,17 @@ def test_refuses_next_link_to_other_host(client):
     )
     with pytest.raises(FhirClientError, match="another host"):
         list(client.iter_bundles("Patient", {}))
+
+
+def test_context_manager_closes_own_http_client():
+    with FhirClient(BASE) as client:
+        http = client._http
+    assert http.is_closed
+
+
+def test_injected_http_client_is_left_open():
+    http = httpx.Client()
+    with FhirClient(BASE, http=http):
+        pass
+    assert not http.is_closed
+    http.close()
